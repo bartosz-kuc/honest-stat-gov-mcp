@@ -22,9 +22,10 @@ import json
 from typing import Any
 
 import requests
+from mcp import types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.types import TextContent, Tool
+from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 BDL_BASE = "https://bdl.stat.gov.pl/api/v1"
 
@@ -72,8 +73,7 @@ def _paginated(path: str, params: dict, max_results: int) -> list[dict]:
 server = Server("stat-gov")
 
 
-@server.list_tools()
-async def list_tools() -> list[Tool]:
+async def _list_tools() -> list[Tool]:
     return [
         Tool(
             name="search_subjects",
@@ -154,8 +154,7 @@ async def list_tools() -> list[Tool]:
     ]
 
 
-@server.call_tool()
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
+async def _call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     if name == "search_subjects":
         params: dict[str, Any] = {}
         parent = arguments.get("parent_id")
@@ -225,6 +224,18 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False, indent=2))]
 
     raise ValueError(f"Unknown tool: {name}")
+
+
+async def on_list_tools(ctx, params) -> ListToolsResult:
+    return ListToolsResult(tools=await _list_tools())
+
+
+async def on_call_tool(ctx, params) -> CallToolResult:
+    return CallToolResult(content=await _call_tool(params.name, params.arguments or {}))
+
+
+server.add_request_handler("tools/list", types.PaginatedRequestParams, on_list_tools)
+server.add_request_handler("tools/call", types.CallToolRequestParams, on_call_tool)
 
 
 async def main():
