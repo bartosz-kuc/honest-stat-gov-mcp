@@ -13,7 +13,7 @@ Tools: search_subjects, search_variables, search_units, get_data,
 get_unit_details.
 
 Author: Bartosz Kuć <firma@bartosza.pl>
-Repo:   https://github.com/bartosz-kuc/stat-gov-mcp
+Repo:   https://github.com/bartosz-kuc/honest-stat-gov-mcp
 License: MIT
 """
 

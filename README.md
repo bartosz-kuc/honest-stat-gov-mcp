@@ -33,7 +33,7 @@ Five tools:
 ## Setup
 
 ```bash
-git clone https://github.com/bartosz-kuc/stat-gov-mcp.git
+git clone https://github.com/bartosz-kuc/honest-stat-gov-mcp.git
 cd stat-gov-mcp
 python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt

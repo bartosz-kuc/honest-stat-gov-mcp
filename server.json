@@ -3,7 +3,7 @@
   "name": "stat-gov-mcp",
   "description": "Local MCP server for GUS Bank Danych Lokalnych (BDL) — Polish statistical data at regional level.",
   "repository": {
-    "url": "https://github.com/bartosz-kuc/stat-gov-mcp",
+    "url": "https://github.com/bartosz-kuc/honest-stat-gov-mcp",
     "source": "github"
   },
   "version": "0.1.0",
