@@ -18,13 +18,14 @@ Five tools:
 - `search_variables` — find data series in a subject
 - `search_units` — find territorial units (voivodeship, powiat, gmina) by name and/or level
 - `get_unit_details` — full record for a unit ID
-- `get_data` — pull actual values for a variable across chosen units and year range
+- `get_data` — pull actual values for a variable across chosen units and year range. With `unit_ids`, only those units are returned (one API request per unit); without them, all voivodeships
 
 ## Data source
 
 - Endpoint: [bdl.stat.gov.pl/api/v1](https://bdl.stat.gov.pl/api/v1/) — GUS BDL public REST API
-- No API key required for the free tier (5 req/sec, ~5000 req/day)
-- Higher-volume tier available with free registration; not needed for typical interactive use
+- No API key required; anonymous limits are 5 req/s, 100 per 15 min, 1,000 per 12 h and 10,000 per 7 days ([api.stat.gov.pl](https://api.stat.gov.pl/Home/BdlApi))
+- `get_data` with `unit_ids` makes one request per unit (at most 4 req/s); on HTTP 429 it stops and lists the units it did not fetch
+- Higher limits are available with free registration (API key); this server does not send a key, so it always uses the anonymous limits
 
 ## Requirements
 
@@ -34,10 +35,12 @@ Five tools:
 
 ```bash
 git clone https://github.com/bartosz-kuc/honest-stat-gov-mcp.git
-cd stat-gov-mcp
+cd honest-stat-gov-mcp
 python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt
 ```
+
+On Windows, use `venv\Scripts\pip` and `venv\Scripts\python` instead of the `venv/bin/...` paths here and below.
 
 Register with Claude Code:
 
@@ -62,7 +65,7 @@ Claude Desktop `claude_desktop_config.json`:
 
 > "How has the average monthly wage changed in Mazowieckie over the last 10 years?"
 
-Three-step: `search_variables(name="przeciętne wynagrodzenie")` → note variable ID → `search_units(name="mazowieckie", level=2)` → note unit ID → `get_data(variable_id=..., unit_ids=[...], year_from=2015)`.
+Three-step: `search_variables(name="przeciętne wynagrodzenie")` → note variable ID → `search_units(name="mazowieckie", level=2)` → note unit ID → `get_data(variable_id=..., unit_ids=[...], year_from=2015, year_to=2024)` (with only `year_from`, just that one year is returned).
 
 > "Which voivodeships had the highest unemployment in 2024?"
 

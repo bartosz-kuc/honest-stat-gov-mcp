@@ -1,9 +1,9 @@
 """stat-gov-mcp — MCP server for GUS Bank Danych Lokalnych (BDL) public API.
 
 Wraps https://bdl.stat.gov.pl/api/v1/ — the Polish Central Statistical
-Office's public REST API for Local Data Bank. No authentication required
-for the free tier (5 req/sec, ~5000 req/day). Data flows only between your
-machine and GUS.
+Office's public REST API for Local Data Bank. No API key required
+(anonymous limits: 5 req/s, 100 per 15 min, 1,000 per 12 h). Data flows
+only between your machine and GUS.
 
 Primary use case: research and reporting on Polish socioeconomic data —
 population, prices, business demographics, unemployment — at the country /
@@ -68,6 +68,75 @@ def _paginated(path: str, params: dict, max_results: int) -> list[dict]:
         if len(collected) >= max_results:
             break
     return collected[:max_results]
+
+
+# Pause between per-unit requests in get_data; keeps under the anonymous 5 req/s quota.
+UNIT_REQUEST_INTERVAL = 0.25
+
+
+def _year_param(year_from: Any, year_to: Any) -> list[int] | int | None:
+    if year_from is not None:
+        return list(range(int(year_from), int(year_to or year_from) + 1))
+    if year_to is not None:
+        return int(year_to)
+    return None
+
+
+async def _get_data_for_units(var_id: str, unit_ids: list[str], years: list[int] | int | None) -> dict:
+    """Fetch one variable for specific units, one data/by-unit request per unit.
+
+    data/by-variable/{var-id} has no unit filter (BDL silently ignores a
+    `unit-id` query param), so each unit is requested via
+    data/by-unit/{unit-id}?var-id=... and the rows are merged into the shape
+    data/by-variable returns: results = [{"id", "name", "values"}].
+    """
+    # BDL returns variableId as an int; keep that type even if no unit has data.
+    merged: dict[str, Any] = {
+        "variableId": int(var_id) if str(var_id).isdigit() else var_id,
+        "measureUnitId": None,
+        "totalRecords": 0,
+        "results": [],
+    }
+    no_data: list[str] = []
+    errors: list[dict] = []
+    for i, unit_id in enumerate(unit_ids):
+        if i:
+            await asyncio.sleep(UNIT_REQUEST_INTERVAL)
+        params: dict[str, Any] = {"var-id": var_id}
+        if years is not None:
+            params["year"] = years
+        try:
+            data = _get(f"data/by-unit/{unit_id}", params)
+        except requests.HTTPError as exc:
+            errors.append({"unitId": unit_id, "error": str(exc)})
+            if getattr(exc.response, "status_code", None) == 429:
+                skipped = unit_ids[i + 1:]
+                if skipped:
+                    errors.append({"unitIds": skipped, "error": "Not requested: BDL rate limit reached (HTTP 429)"})
+                break
+            continue
+        if "error" in data:
+            errors.append({"unitId": unit_id, **data})
+            continue
+        rows = data.get("results") or []
+        if not rows:
+            no_data.append(unit_id)
+            continue
+        row = rows[0]
+        merged["variableId"] = row.get("id", merged["variableId"])
+        if merged["measureUnitId"] is None:
+            merged["measureUnitId"] = row.get("measureUnitId")
+        merged["results"].append({
+            "id": data.get("unitId", unit_id),
+            "name": data.get("unitName"),
+            "values": row.get("values", []),
+        })
+    merged["totalRecords"] = len(merged["results"])
+    if no_data:
+        merged["unitsWithoutData"] = no_data
+    if errors:
+        merged["errors"] = errors
+    return merged
 
 
 server = Server("stat-gov")
@@ -137,15 +206,17 @@ async def _list_tools() -> list[Tool]:
             description=(
                 "Get actual data (time series) for a variable in one or more territorial units. "
                 "Example: GDP per capita for all voivodeships over 2015-2024. "
-                "Returns the raw values with year, unit, and unit label."
+                "Returns the raw values with year, unit, and unit label. "
+                "With unit_ids, only those units are returned (one BDL request per unit; units with no data "
+                "for this variable are listed in unitsWithoutData). Without unit_ids, returns voivodeships."
             ),
             inputSchema={
                 "type": "object",
                 "properties": {
                     "variable_id": {"type": "string", "description": "Variable ID from search_variables"},
-                    "unit_ids": {"type": "array", "items": {"type": "string"}, "description": "List of unit IDs (from search_units). Default: all voivodeships."},
-                    "year_from": {"type": "integer", "description": "Optional first year to include"},
-                    "year_to": {"type": "integer", "description": "Optional last year to include"},
+                    "unit_ids": {"type": "array", "items": {"type": "string"}, "description": "Optional list of unit IDs (from search_units) to restrict results to. Each ID costs one API request. Default: all voivodeships."},
+                    "year_from": {"type": "integer", "description": "Optional first year to include. Without year_to, only this year is returned."},
+                    "year_to": {"type": "integer", "description": "Optional last year to include. Without year_from, only this year is returned."},
                     "limit_units": {"type": "integer", "default": 20, "description": "Max units to include when unit_ids is empty"},
                 },
                 "required": ["variable_id"],
@@ -202,25 +273,22 @@ async def _call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
 
     if name == "get_data":
         var_id = arguments["variable_id"]
-        unit_ids: list[str] = arguments.get("unit_ids") or []
-        year_from = arguments.get("year_from")
-        year_to = arguments.get("year_to")
+        unit_ids = arguments.get("unit_ids") or []
+        if isinstance(unit_ids, str):
+            unit_ids = [unit_ids]
+        # De-duplicate while keeping order.
+        unit_ids = list(dict.fromkeys(str(u).strip() for u in unit_ids if str(u).strip()))
+        years = _year_param(arguments.get("year_from"), arguments.get("year_to"))
         limit_units = int(arguments.get("limit_units", 20))
 
-        params: dict[str, Any] = {}
         if unit_ids:
-            # BDL API accepts unit-id repeated; requests handles list values.
-            params["unit-id"] = unit_ids
+            data = await _get_data_for_units(var_id, unit_ids, years)
         else:
             # Default: all voivodeships (level 2)
-            params["unit-level"] = 2
-            params["page-size"] = min(limit_units, 100)
-        if year_from is not None:
-            params["year"] = list(range(int(year_from), int(year_to or year_from) + 1))
-        elif year_to is not None:
-            params["year"] = int(year_to)
-
-        data = _get(f"data/by-variable/{var_id}", params)
+            params: dict[str, Any] = {"unit-level": 2, "page-size": min(limit_units, 100)}
+            if years is not None:
+                params["year"] = years
+            data = _get(f"data/by-variable/{var_id}", params)
         return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False, indent=2))]
 
     raise ValueError(f"Unknown tool: {name}")
