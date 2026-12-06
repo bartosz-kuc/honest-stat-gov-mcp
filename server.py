@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Bartosz Kuć
+# SPDX-License-Identifier: MIT
 """stat-gov-mcp — MCP server for GUS Bank Danych Lokalnych (BDL) public API.
 
 Wraps https://bdl.stat.gov.pl/api/v1/ — the Polish Central Statistical

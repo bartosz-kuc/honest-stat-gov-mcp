@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Bartosz Kuć
+# SPDX-License-Identifier: MIT
 """Offline tests for get_data request building (no network: requests.get is mocked)."""
 
 import asyncio
