@@ -1,5 +1,7 @@
 # stat-gov-mcp
 
+<!-- mcp-name: io.github.bartosz-kuc/honest-stat-gov-mcp -->
+
 Local MCP server for the **Polish Central Statistical Office (GUS) Bank Danych Lokalnych (BDL)** — the definitive public source for Polish socioeconomic statistics: population, prices, business demographics, unemployment, GDP, at country / voivodeship / powiat / gmina resolution.
 
 Part of the [honest-mcp family](https://github.com/bartosz-kuc?tab=repositories) of small, auditable, local-first MCP servers.
@@ -60,6 +62,29 @@ Claude Desktop `claude_desktop_config.json`:
   }
 }
 ```
+
+### Alternative: install from PyPI (`uvx`)
+
+The server is also published on PyPI as `honest-stat-gov-mcp`, so you can skip the clone and the venv. With [uv](https://docs.astral.sh/uv/) installed:
+
+```bash
+claude mcp add stat-gov -- uvx honest-stat-gov-mcp
+```
+
+Claude Desktop `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "stat-gov": {
+      "command": "uvx",
+      "args": ["honest-stat-gov-mcp"]
+    }
+  }
+}
+```
+
+`pip install honest-stat-gov-mcp` works too; it installs the `honest-stat-gov-mcp` command.
 
 ## Example usage
 

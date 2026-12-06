@@ -3,9 +3,8 @@
 import asyncio
 import importlib.util
 import json
-import unittest
 from pathlib import Path
-from unittest import mock
+from unittest import TestCase, main, mock
 
 import requests
 
@@ -42,7 +41,7 @@ def _call(arguments):
     return json.loads(content[0].text)
 
 
-class GetDataRequestTests(unittest.TestCase):
+class GetDataRequestTests(TestCase):
     def setUp(self):
         patcher = mock.patch.object(server, "UNIT_REQUEST_INTERVAL", 0)
         patcher.start()
@@ -143,4 +142,4 @@ class GetDataRequestTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

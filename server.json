@@ -1,10 +1,23 @@
 {
-  "$schema": "https://modelcontextprotocol.io/schemas/server.json",
-  "name": "stat-gov-mcp",
-  "description": "Local MCP server for GUS Bank Danych Lokalnych (BDL) — Polish statistical data at regional level.",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bartosz-kuc/honest-stat-gov-mcp",
+  "title": "GUS Local Data Bank (BDL)",
+  "description": "Local MCP server for the GUS Local Data Bank (BDL): Polish statistics at regional level.",
   "repository": {
     "url": "https://github.com/bartosz-kuc/honest-stat-gov-mcp",
     "source": "github"
   },
-  "version": "0.1.0"
+  "websiteUrl": "https://github.com/bartosz-kuc/honest-stat-gov-mcp",
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "honest-stat-gov-mcp",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
 }
